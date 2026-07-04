@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手数料計算ツール</title>
+<style>
+  :root{
+    --paper:#EBEDEE;
+    --card:#FFFFFF;
+    --ink:#191C1F;
+    --muted:#6A7075;
+    --line:#DADDDF;
+    --panel:#15181B;
+    --panel-line:#2B3036;
+    --display:#F3F2EE;
+    --brass:#B79055;
+    --brass-dim:#8A6E40;
+    --danger:#B4442E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.5;
+    padding:24px 16px 64px;
+    display:flex;
+    justify-content:center;
+  }
+  .wrap{width:100%;max-width:520px;}
+
+  header{margin-bottom:22px;}
+  .eyebrow{
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--brass-dim);font-weight:700;margin-bottom:6px;
+  }
+  h1{
+    font-family:"Yu Mincho","Hiragino Mincho ProN",serif;
+    font-size:26px;font-weight:600;letter-spacing:.02em;
+  }
+  .sub{font-size:13px;color:var(--muted);margin-top:4px;}
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px 20px;
+    margin-top:16px;
+  }
+
+  label{
+    display:block;font-size:12px;font-weight:700;letter-spacing:.04em;
+    color:var(--muted);margin-bottom:8px;
+  }
+  .field + .field{margin-top:20px;}
+
+  select,.amount-input{
+    width:100%;
+    font-family:inherit;
+    font-size:16px;
+    color:var(--ink);
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:13px 14px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  select{appearance:none;cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236A7075' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;
+  }
+  select:focus,.amount-input:focus{
+    border-color:var(--brass);
+    box-shadow:0 0 0 3px rgba(183,144,85,.16);
+  }
+
+  .amount-row{position:relative;}
+  .yen{
+    position:absolute;left:14px;top:50%;transform:translateY(-50%);
+    color:var(--muted);font-size:16px;pointer-events:none;
+  }
+  .amount-input{
+    padding-left:30px;
+    font-variant-numeric:tabular-nums;
+    font-feature-settings:"tnum" 1;
+    letter-spacing:.01em;
+  }
+  .rate-tag{
+    margin-top:10px;font-size:12px;color:var(--muted);
+    display:flex;align-items:center;gap:6px;min-height:18px;
+  }
+  .rate-tag b{color:var(--brass-dim);font-variant-numeric:tabular-nums;}
+
+  /* instrument display */
+  .display{
+    background:var(--panel);
+    border:1px solid var(--panel-line);
+    border-radius:14px;
+    margin-top:16px;
+    overflow:hidden;
+  }
+  .disp-row{padding:18px 22px;}
+  .disp-row + .disp-row{border-top:1px solid var(--panel-line);}
+  .disp-label{
+    font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:#8A9098;font-weight:700;margin-bottom:8px;display:flex;
+    justify-content:space-between;align-items:baseline;
+  }
+  .disp-label .hint{letter-spacing:.02em;text-transform:none;font-weight:400;color:#6B7178;font-size:11px;}
+  .disp-value{
+    font-family:"SFMono-Regular",Menlo,Consolas,"Courier New",monospace;
+    font-variant-numeric:tabular-nums;
+    color:var(--display);
+    font-size:26px;font-weight:500;letter-spacing:.01em;
+    display:flex;align-items:baseline;gap:6px;
+  }
+  .disp-value .unit{font-size:15px;color:#9AA0A7;font-weight:400;}
+  .disp-row.total{background:linear-gradient(180deg,#181C20,#131619);}
+  .disp-row.total .disp-value{color:var(--brass);font-size:34px;font-weight:600;}
+  .disp-row.total .disp-label{color:var(--brass-dim);}
+
+  .empty .disp-value{color:#3A4046;}
+
+  .copy-btn{
+    width:100%;margin-top:12px;
+    font-family:inherit;font-size:14px;font-weight:700;letter-spacing:.04em;
+    color:var(--ink);background:var(--card);
+    border:1px solid var(--line);border-radius:10px;
+    padding:13px 14px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    transition:border-color .15s, background .15s, color .15s, opacity .15s;
+  }
+  .copy-btn:hover:not(:disabled){border-color:var(--brass);}
+  .copy-btn:active:not(:disabled){background:#F5F1EA;}
+  .copy-btn:disabled{opacity:.45;cursor:not-allowed;}
+  .copy-btn.done{border-color:var(--brass);background:#F5F1EA;color:var(--brass-dim);}
+  .copy-btn svg{width:15px;height:15px;flex:0 0 auto;}
+
+  footer{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.7;}
+  footer code{
+    font-family:"SFMono-Regular",Menlo,Consolas,monospace;
+    background:rgba(0,0,0,.05);padding:1px 6px;border-radius:5px;color:var(--ink);
+  }
+
+  @media (max-width:400px){
+    .disp-row.total .disp-value{font-size:28px;}
+    h1{font-size:22px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Payment Fee Calculator</div>
+    <h1>手数料計算ツール</h1>
+    <div class="sub">支払い方法と金額を選ぶと、手数料と支払総額を別々に算出します。</div>
+  </header>
+
+  <div class="card">
+    <div class="field">
+      <label for="method">支払い方法</label>
+      <select id="method">
+        <option value="" disabled selected>選択してください</option>
+        <optgroup label="店頭">
+          <option value="2.65">りそな端末 ｜ VISA / Master / JCB / DINERS / 銀聯</option>
+          <option value="2.60">square端末 ｜ AMEX</option>
+          <option value="3.35">Paygate 電子マネー ｜ 交通系IC・iD・楽天Edy・WAON・nanaco・QUICPay</option>
+          <option value="2.10">Paygate QR ｜ Alipay・WeChatPay・銀聯QR</option>
+          <option value="1.30">アプラスアプリ QR ｜ Alipay・WeChatPay</option>
+          <option value="3.35">Paygate QR ｜ auPAY・メルペイ・PayPay・楽天PAY・d払い</option>
+        </optgroup>
+        <optgroup label="オンライン">
+          <option value="2.95">VISA / Master</option>
+          <option value="3.50">JCB / AMEX / DINERS</option>
+        </optgroup>
+      </select>
+      <div class="rate-tag" id="rateTag"></div>
+    </div>
+
+    <div class="field">
+      <label for="amount">金額（税込・商品代金）</label>
+      <div class="amount-row">
+        <span class="yen">¥</span>
+        <input class="amount-input" id="amount" inputmode="numeric" autocomplete="off" placeholder="0">
+      </div>
+    </div>
+  </div>
+
+  <div class="display empty" id="display">
+    <div class="disp-row">
+      <div class="disp-label"><span>手数料額</span><span class="hint" id="feeCalc"></span></div>
+      <div class="disp-value"><span class="unit">¥</span><span id="feeOut">—</span></div>
+    </div>
+    <div class="disp-row total">
+      <div class="disp-label"><span>支払総額</span><span class="hint">金額 ＋ 手数料</span></div>
+      <div class="disp-value"><span class="unit">¥</span><span id="totalOut">—</span></div>
+    </div>
+  </div>
+
+  <button class="copy-btn" id="copyBtn" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    <span id="copyLabel">明細をコピー</span>
+  </button>
+
+  <footer>
+    計算式：手数料 ＝ 金額 × 料率（<code>円未満は切り上げ</code>）／ 支払総額 ＝ 金額 ＋ 手数料
+  </footer>
+</div>
+
+<script>
+  const methodEl = document.getElementById('method');
+  const amountEl = document.getElementById('amount');
+  const rateTag  = document.getElementById('rateTag');
+  const feeOut   = document.getElementById('feeOut');
+  const totalOut = document.getElementById('totalOut');
+  const feeCalc  = document.getElementById('feeCalc');
+  const display  = document.getElementById('display');
+  const copyBtn  = document.getElementById('copyBtn');
+  const copyLabel= document.getElementById('copyLabel');
+
+  let current = null; // { amount, fee, total }
+  let copyResetTimer = null;
+
+  const fmt = n => n.toLocaleString('ja-JP');
+
+  // 金額入力：数字のみ＋3桁区切り表示（生値は数値として保持）
+  function rawAmount(){
+    return parseInt(amountEl.value.replace(/[^0-9]/g,''),10) || 0;
+  }
+  amountEl.addEventListener('input', () => {
+    const digits = amountEl.value.replace(/[^0-9]/g,'');
+    amountEl.value = digits ? fmt(parseInt(digits,10)) : '';
+    calc();
+  });
+
+  methodEl.addEventListener('change', () => {
+    const rate = parseFloat(methodEl.value);
+    rateTag.innerHTML = rate ? `適用料率 <b>${rate.toFixed(2)}%</b>` : '';
+    calc();
+  });
+
+  function resetCopyBtn(){
+    copyBtn.classList.remove('done');
+    copyLabel.textContent = '明細をコピー';
+  }
+
+  function calc(){
+    const rate = parseFloat(methodEl.value);
+    const amount = rawAmount();
+
+    if(!rate || amount <= 0){
+      display.classList.add('empty');
+      feeOut.textContent = '—';
+      totalOut.textContent = '—';
+      feeCalc.textContent = '';
+      current = null;
+      copyBtn.disabled = true;
+      resetCopyBtn();
+      return;
+    }
+
+    const fee = Math.ceil(amount * rate / 100); // 円未満切り上げ
+    const total = amount + fee;
+
+    display.classList.remove('empty');
+    feeOut.textContent = fmt(fee);
+    totalOut.textContent = fmt(total);
+    feeCalc.textContent = `¥${fmt(amount)} × ${rate.toFixed(2)}%`;
+
+    current = { amount, fee, total };
+    copyBtn.disabled = false;
+    resetCopyBtn();
+  }
+
+  function buildCopyText(){
+    if(!current) return '';
+    return [
+      `商品代金　¥${fmt(current.amount)}`,
+      `事務手数料　¥${fmt(current.fee)}`,
+      `支払い総額　¥${fmt(current.total)}`
+    ].join('\n');
+  }
+
+  async function copyDetail(){
+    if(!current) return;
+    const text = buildCopyText();
+    try{
+      await navigator.clipboard.writeText(text);
+    }catch(e){
+      // フォールバック
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try{ document.execCommand('copy'); }catch(_){}
+      document.body.removeChild(ta);
+    }
+    copyBtn.classList.add('done');
+    copyLabel.textContent = 'コピーしました';
+    clearTimeout(copyResetTimer);
+    copyResetTimer = setTimeout(resetCopyBtn, 1800);
+  }
+
+  copyBtn.addEventListener('click', copyDetail);
+</script>
+</body>
+</html>
